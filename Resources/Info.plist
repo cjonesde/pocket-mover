@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Pocket Mover</string>
+	<key>CFBundleDisplayName</key>
+	<string>Pocket Mover</string>
+	<key>CFBundleIdentifier</key>
+	<string>de.cjones.pocket-mover</string>
+	<key>CFBundleExecutable</key>
+	<string>PocketMover</string>
+	<key>CFBundleIconFile</key>
+	<string>PocketMover</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Pocket Mover copies the files from your camera.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>Pocket Mover saves your files in the cloud folder you chose.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Pocket Mover saves your files in the folder you chose.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Pocket Mover saves your files in the folder you chose.</string>
+</dict>
+</plist>

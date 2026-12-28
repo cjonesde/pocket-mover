@@ -1,0 +1,108 @@
+<img src="docs/icon.png" width="96" alt="">
+
+# Pocket Mover
+
+A small Mac app that moves files from a DJI Osmo Pocket to a folder without damaging them. Open it, and it copies everything, compares every copy with the camera, removes the originals and ejects the Pocket.
+
+<img src="docs/moving.png" width="580" alt="Pocket Mover while it compares 60 copied files with the camera">
+
+## Why this exists
+
+On one Mac, every way of copying large videos from an Osmo Pocket 4P over USB produced damaged files. The copies had the right names and sizes, and no app reported an error. The recordings on the camera were fine.
+
+The setup was a MacBook Pro with an M1 Pro chip, macOS 27.3.1 (26C91) and the internal storage of an Osmo Pocket 4P. Measured on 28 December 2026 with 60 files (8.9 GB):
+
+| Test | Undamaged |
+|---|---|
+| Finder copy from the Pocket | 0 of 60 files |
+| Finder copy, other cable and other port | 4 of 60 files |
+| Finder copy of 1.2 GB from the Mac's own disk | all files |
+| One 217 MB video read from an exFAT disk image, without USB | 16 of 16 reads |
+
+The same file read differently each time. The damage came in 128-byte pieces, always in the first 4 KB of a 128 KB block. How the file was read made the difference. This is the 217 MB video, read right after the camera was mounted again:
+
+| Read method | Damaged pieces per read |
+|---|---|
+| Normal read through the file cache | 140 to 158 |
+| 8 MB at a time, without the cache | 55 to 78 |
+| 1 MB at a time, without the cache | 0 to 31 |
+| 64 KB at a time, without the cache | 0 in every read |
+
+`cp`, `ditto` and `rsync` also produced damaged copies.
+
+**The cause is not known.** It needs the USB connection to the camera, because the same exFAT driver read a disk image without errors. It could be the camera, macOS or this one Mac. We found no public report of the same problem, so it may be rare. If you see it too, please [open an issue](../../issues) with your camera, Mac and macOS version.
+
+### Check your own camera
+
+Get the checksum of a large video, mount the camera again to clear the cache, and get the checksum a second time:
+
+```bash
+diskutil list external
+shasum -a 256 "/Volumes/Pocket4P/DCIM/DJI_001/YOUR_VIDEO.MP4"
+diskutil unmount disk6s1 && diskutil mount disk6s1
+shasum -a 256 "/Volumes/Pocket4P/DCIM/DJI_001/YOUR_VIDEO.MP4"
+```
+
+Replace `disk6s1` with your camera's disk from the first command. Two different checksums mean that your Mac reads the camera incorrectly. On the Mac above, three tries gave three different results.
+
+## Install
+
+You need macOS 14 or later and Xcode or its command line tools.
+
+```bash
+git clone https://github.com/cjonesde/pocket-mover.git
+cd pocket-mover
+./install.sh --folder "/path/to/your/folder"
+```
+
+This builds the app, puts it in `~/Applications` and adds an icon to your Desktop. Leave out `--folder` to choose the folder in the app. Add `--no-desktop` to skip the icon.
+
+macOS asks once for access to the camera and to your folder. Allow both.
+
+## Use
+
+1. Connect the Pocket and choose file transfer on its screen.
+2. Open Pocket Mover. It starts on its own.
+3. Unplug the Pocket when the app says so.
+
+Turn on **Keep originals on the Pocket** to copy without removing anything. You can change this until the comparison is done.
+
+## How it keeps files safe
+
+1. **Copy.** It reads the camera in 64 KB pieces without the file cache and saves to a private folder, so your cloud folder never sees a half-finished file.
+2. **Compare.** It mounts the camera again, which clears the cache, and reads every file a second time. The SHA-256 checksums of the second read and of the saved copy must match. If not, it copies the file again, up to three rounds in total.
+3. **Place.** It puts the file into your folder and checks it there. It never overwrites a file. If the folder or a subfolder already has the same file, it does not add a second one.
+4. **Remove.** It deletes an original only after all of this, and only if the file on the camera has not changed. Files that fail stay on the camera, and the app tells you.
+5. **Eject.** It ejects the internal storage and the SD card.
+
+### Cloud folders
+
+A cloud app can drop a file before it is uploaded. If your folder belongs to Google Drive, iCloud Drive, OneDrive or a similar service, Pocket Mover keeps a safety copy on the Mac until macOS reports the upload as done. On the same disk, safety copies take almost no extra space.
+
+The app removes finished safety copies while it is open. If a file disappears before its upload is done, the app tells you and keeps the copy.
+
+## Limits
+
+- It has been tested with an Osmo Pocket 4P only. It recognises cameras by DJI's USB vendor ID, so other DJI cameras that appear as a disk should work.
+- It moves everything in the camera's `DCIM` folder, including the `.LRF` preview files.
+- If the camera itself recorded a damaged file, the app copies it as it is.
+
+## Development
+
+```bash
+swift test
+POCKET_MOVER_DISK_TESTS=1 swift test
+./scripts/render-assets.sh
+```
+
+The second command also tests with a temporary exFAT disk image. The third one renders the icon and every screen.
+
+To try the app without changing your settings or the camera's files:
+
+```bash
+"$HOME/Applications/Pocket Mover.app/Contents/MacOS/PocketMover" -destination /tmp/test -keepOriginals YES
+```
+
+## Licence
+
+[MIT](LICENSE). This project is not affiliated with DJI.
