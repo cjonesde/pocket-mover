@@ -134,7 +134,7 @@ public struct PocketIllustration: View {
 
     private var accessibilityText: String {
         switch display {
-        case .off: isConnected ? "Pocket connected" : "Pocket not connected"
+        case .off: isConnected ? "Camera connected" : "Camera not connected"
         case .progress(let fraction): "\(Int(fraction * 100)) percent done"
         case .done: "Done"
         case .problem: "Needs attention"

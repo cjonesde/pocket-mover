@@ -35,16 +35,18 @@ public enum CameraFinder {
         var volumes: [CameraVolume] = []
         for entry in MountTable.entries() {
             guard let usb = usbIdentity(ofDevice: entry.device), usb.vendor == djiVendorID else { continue }
-            name = name ?? usb.product.map(readableName)
-            volumes.append(CameraVolume(device: entry.device, mountPoint: URL(fileURLWithPath: entry.mountPoint)))
+            let mountPoint = URL(fileURLWithPath: entry.mountPoint)
+            name = name ?? readableName(product: usb.product, volume: mountPoint.lastPathComponent)
+            volumes.append(CameraVolume(device: entry.device, mountPoint: mountPoint))
         }
         guard !volumes.isEmpty else { return nil }
-        return Camera(name: name ?? "Pocket", volumes: volumes)
+        return Camera(name: name ?? "camera", volumes: volumes)
     }
 
-    static func readableName(_ product: String) -> String {
-        let model = product.split(separator: "-").first.map(String.init) ?? product
-        return model
+    static func readableName(product: String?, volume: String) -> String? {
+        let source = volume.hasPrefix("Osmo") ? volume : product
+        guard let model = source?.split(whereSeparator: { "-_: ".contains($0) }).first else { return nil }
+        return String(model)
             .replacing(/([a-z])([A-Z])/) { "\($0.output.1) \($0.output.2)" }
             .replacing(/([a-z])(\d)/) { "\($0.output.1) \($0.output.2)" }
     }

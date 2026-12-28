@@ -35,7 +35,7 @@ public final class MoverModel {
 
     public private(set) var screen: Screen
     public private(set) var folder: URL?
-    public private(set) var cameraName = "Pocket"
+    public private(set) var cameraName = "camera"
     public private(set) var timeLeft: String?
     public private(set) var safety: VaultStatus
     public var keepsOriginals: Bool { didSet { keepFlag.isOn = keepsOriginals } }
@@ -187,11 +187,11 @@ public final class MoverModel {
     static func problem(for error: any Error) -> Problem {
         switch error as? MoveFailure {
         case .stopped:
-            Problem(headline: "Stopped", detail: "All files are still on the Pocket.")
+            Problem(headline: "Stopped", detail: "All files are still on the camera.")
         case .cameraDisconnected:
-            Problem(headline: "The Pocket was disconnected", detail: "Your files are still on it. Connect it again.")
+            Problem(headline: "The camera was disconnected", detail: "Your files are still on it. Connect it again.")
         case .cameraBusy:
-            Problem(headline: "Another app is using the Pocket", detail: "Close apps that show its files. Nothing was removed.")
+            Problem(headline: "Another app is using the camera", detail: "Close apps that show its files. Nothing was removed.")
         case .folderMissing:
             Problem(headline: "The folder is missing", detail: "Choose another one in the File menu, or open Google Drive.")
         case .notEnoughSpace(let bytes):
@@ -200,7 +200,7 @@ public final class MoverModel {
                 detail: "Free up \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)). Nothing was removed."
             )
         case nil:
-            Problem(headline: "The move did not finish", detail: "Files that were not copied safely are still on the Pocket.")
+            Problem(headline: "The move did not finish", detail: "Files that were not copied safely are still on the camera.")
         }
     }
 }

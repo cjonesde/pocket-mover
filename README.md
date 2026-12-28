@@ -18,6 +18,7 @@ The setup was a MacBook Pro with an M1 Pro chip, macOS 27.3.1 (26C91) and the in
 | Finder copy, other cable and other port | 4 of 60 files |
 | Finder copy of 1.2 GB from the Mac's own disk | all files |
 | One 217 MB video read from an exFAT disk image, without USB | 16 of 16 reads |
+| Finder copy from an Osmo Nano on the same Mac and port | 15 of 15 files (1.1 GB) |
 
 The same file read differently each time. The damage came in 128-byte pieces, always in the first 4 KB of a 128 KB block. How the file was read made the difference. This is the 217 MB video, read right after the camera was mounted again:
 
@@ -30,7 +31,7 @@ The same file read differently each time. The damage came in 128-byte pieces, al
 
 `cp`, `ditto` and `rsync` also produced damaged copies.
 
-**The cause is not known.** It needs the USB connection to the camera, because the same exFAT driver read a disk image without errors. It could be the camera, macOS or this one Mac. We found no public report of the same problem, so it may be rare. If you see it too, please [open an issue](../../issues) with your camera, Mac and macOS version.
+**The cause is not known, but the tests point to the Pocket 4P.** An Osmo Nano on the same Mac and port was read without a single error, with every read method. The Pocket was also read about twice as fast as the Nano (900 against 430 MB/s), so the Mac could still play a part at high speed. Whether other Pocket 4P cameras do this is open: only one was tested, and we found no public report of the same problem. If you see it too, please [open an issue](../../issues) with your camera, Mac and macOS version.
 
 ### Check your own camera
 
@@ -43,7 +44,7 @@ diskutil unmount disk6s1 && diskutil mount disk6s1
 shasum -a 256 "/Volumes/Pocket4P/DCIM/DJI_001/YOUR_VIDEO.MP4"
 ```
 
-Replace `disk6s1` with your camera's disk from the first command. Two different checksums mean that your Mac reads the camera incorrectly. On the Mac above, three tries gave three different results.
+Replace `disk6s1` with your camera's disk from the first command. Two different checksums mean that the files arrive damaged. With the Pocket above, three tries gave three different results.
 
 ## Install
 
@@ -61,11 +62,11 @@ macOS asks once for access to the camera and to your folder. Allow both.
 
 ## Use
 
-1. Connect the Pocket and choose file transfer on its screen.
+1. Connect the camera and choose file transfer on its screen.
 2. Open Pocket Mover. It starts on its own.
-3. Unplug the Pocket when the app says so.
+3. Unplug the camera when the app says so.
 
-Turn on **Keep originals on the Pocket** to copy without removing anything. You can change this until the comparison is done.
+Turn on **Keep originals on the camera** to copy without removing anything. You can change this until the comparison is done.
 
 ## How it keeps files safe
 
@@ -83,8 +84,8 @@ The app removes finished safety copies while it is open. If a file disappears be
 
 ## Limits
 
-- It has been tested with an Osmo Pocket 4P only. It recognises cameras by DJI's USB vendor ID, so other DJI cameras that appear as a disk should work.
-- It moves everything in the camera's `DCIM` folder, including the `.LRF` preview files.
+- It has been tested with an Osmo Pocket 4P and an Osmo Nano. It recognises cameras by DJI's USB vendor ID, so other DJI cameras that appear as a disk should work.
+- It moves everything in the camera's `DCIM` folder, including `.LRF` previews and `.WAV` sound files.
 - If the camera itself recorded a damaged file, the app copies it as it is.
 
 ## Development

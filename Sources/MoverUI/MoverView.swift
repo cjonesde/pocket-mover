@@ -53,7 +53,7 @@ public struct MoverView: View {
     private var footer: some View {
         HStack(alignment: .center) {
             if showsKeepToggle {
-                Toggle("Keep originals on the Pocket", isOn: $model.keepsOriginals)
+                Toggle("Keep originals on the camera", isOn: $model.keepsOriginals)
             } else if model.safety.missing > 0 {
                 Button("Show Safety Copies") { model.showSafetyCopies() }
             }
@@ -110,7 +110,7 @@ public struct MoverView: View {
     private var headline: String {
         switch model.screen {
         case .needsFolder: "Choose where your files go"
-        case .waiting: "Connect your Pocket"
+        case .waiting: "Connect your camera"
         case .moving(let progress):
             progress.fileCount == 0
                 ? "Reading the \(model.cameraName)"
@@ -119,7 +119,7 @@ public struct MoverView: View {
             if !result.leftOnCamera.isEmpty {
                 "\(files(result.leftOnCamera.count)) could not be moved safely"
             } else if result.moved.isEmpty {
-                "No files on the Pocket"
+                "No files on the camera"
             } else {
                 "\(files(result.moved.count)) \(result.originalsKept ? "copied" : "moved")"
             }
@@ -139,10 +139,10 @@ public struct MoverView: View {
 
     private func finishedDetail(_ result: MoveResult) -> String {
         guard result.leftOnCamera.isEmpty else {
-            let left = result.leftOnCamera.count == 1 ? "It is still on the Pocket." : "They are still on the Pocket."
+            let left = result.leftOnCamera.count == 1 ? "It is still on the camera." : "They are still on the camera."
             return result.moved.isEmpty ? left : "\(left) \(files(result.moved.count)) moved."
         }
-        let unplug = result.ejected ? "You can unplug the Pocket." : "Eject the Pocket in Finder before you unplug it."
+        let unplug = result.ejected ? "You can unplug the camera." : "Eject the camera in Finder before you unplug it."
         if model.safety.missing > 0 { return "\(unplug) \(missingText)" }
         guard model.safety.waiting > 0 else { return unplug }
         let cloud = CloudName.of(model.folder)
@@ -160,8 +160,8 @@ public struct MoverView: View {
     private func title(of stage: MoveStage) -> String {
         switch stage {
         case .copy: "Copy"
-        case .check: "Compare with the Pocket"
-        case .remove: "Remove from the Pocket"
+        case .check: "Compare with the camera"
+        case .remove: "Remove from the camera"
         case .eject: "Eject"
         }
     }

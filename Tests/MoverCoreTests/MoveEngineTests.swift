@@ -263,7 +263,10 @@ final class FaultyReader: FileReading, @unchecked Sendable {
 
 @Suite struct CameraNameTests {
     @Test func dropsTheSerialNumberAndAddsSpaces() {
-        #expect(CameraFinder.readableName("OsmoPocket4P-ABC123") == "Osmo Pocket 4P")
+        #expect(CameraFinder.readableName(product: "OsmoPocket4P-ABC123", volume: "Pocket4P") == "Osmo Pocket 4P")
+        #expect(CameraFinder.readableName(product: "OsmoWear_SN:ABC123", volume: "OsmoNano") == "Osmo Nano")
+        #expect(CameraFinder.readableName(product: "OsmoWear_SN:ABC123", volume: "Untitled") == "Osmo Wear")
+        #expect(CameraFinder.readableName(product: nil, volume: "Untitled") == nil)
         #expect(CameraVolume(device: "disk12s1", mountPoint: URL(fileURLWithPath: "/")).wholeDisk == "disk12")
     }
 }
