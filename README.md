@@ -33,6 +33,17 @@ The same file read differently each time. The damage came in 128-byte pieces, al
 
 **The cause is not known, but the tests point to the Pocket 4P.** An Osmo Nano on the same Mac and port was read without a single error, with every read method. The Pocket was also read about twice as fast as the Nano (900 against 430 MB/s), so the Mac could still play a part at high speed. Whether other Pocket 4P cameras do this is open: only one was tested, and we found no public report of the same problem. If you see it too, please [open an issue](../../issues) with your camera, Mac and macOS version.
 
+### Retest after a factory reset
+
+On 29 December 2026 the same camera was factory reset and tested again. The Mac had not been restarted since the tests above, and macOS, USB port and link speed (10 Gb/s) were the same.
+
+| Test | Damaged |
+|---|---|
+| A new recording and its preview (85 MB): Finder, `cp`, `ditto`, `rsync` and the four read methods, 5 times each | 0 of 40 trials |
+| 62 files of random data (4.4 GB) written to the internal storage: Finder folder copy, `cp -R` and the first three read methods, 3 times each | 0 of 15 trials |
+
+The damage did not come back, which again points to the camera. It does not show which part of the reset mattered (the settings, a new format or a restart), or that the fault stays away. Long recordings, a nearly full camera and the SD card were not retested. If you try a reset yourself, move your recordings off the camera first.
+
 ### Check your own camera
 
 Get the checksum of a large video, mount the camera again to clear the cache, and get the checksum a second time:
@@ -45,6 +56,8 @@ shasum -a 256 "/Volumes/Pocket4P/DCIM/DJI_001/YOUR_VIDEO.MP4"
 ```
 
 Replace `disk6s1` with your camera's disk from the first command. Two different checksums mean that the files arrive damaged. With the Pocket above, three tries gave three different results.
+
+Two equal checksums only count if the second read came from the camera and not from the Mac's memory. Run `iostat -Id disk6` before and after the second `shasum`: the `MB` column must grow by about the size of the video.
 
 ## Install
 
@@ -97,6 +110,8 @@ POCKET_MOVER_DISK_TESTS=1 swift test
 ```
 
 The second command also tests with a temporary exFAT disk image. The third one renders the icon and every screen.
+
+Quit Pocket Mover before you test a camera by hand. While it waits for a camera, it starts moving files as soon as one mounts.
 
 To try the app without changing your settings or the camera's files:
 
