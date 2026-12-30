@@ -108,6 +108,7 @@ public final class MoveEngine {
 
     public func run(
         keepOriginals: () -> Bool = { false },
+        keepSafetyCopies: () -> Bool = { true },
         isStopped: () -> Bool = { false },
         report: (MoveProgress) -> Void = { _ in }
     ) throws -> MoveResult {
@@ -165,7 +166,7 @@ public final class MoveEngine {
             try vault.protect(safety)
             recorded = true
             for item in placed where !removeOriginal(item.file) { left.append(item.file.name) }
-            _ = try? vault.releaseUploaded(using: uploads)
+            _ = try? vault.release(using: uploads, waitsForUpload: keepSafetyCopies())
         }
 
         let ejected = left.isEmpty ? ejectAll(report) : false

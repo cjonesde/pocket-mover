@@ -95,7 +95,11 @@ Turn on **Close when done** to close the app five seconds after a successful mov
 
 A cloud app can drop a file before it is uploaded. If your folder belongs to Google Drive, iCloud Drive, OneDrive or a similar service, Pocket Mover keeps a safety copy on the Mac until macOS reports the upload as done. On the same disk, safety copies take almost no extra space.
 
-The app removes finished safety copies while it is open. If a file disappears before its upload is done, the app tells you and keeps the copy. If the app closes before the upload is done, it does both the next time you open it.
+The app removes finished safety copies while it is open. If a file disappears before its upload is done, the app tells you and keeps the copy.
+
+Turn off **Keep safety copies until uploaded** if you do not want them. The app then removes each copy as soon as the file is in your folder and gone from the camera. It still keeps a copy if the file has disappeared from your folder, because that copy may be the last one.
+
+Copies can remain if the app closes before the upload is done or stops in the middle of a move. The next launch removes them, except those that still wait for their upload while the option is on.
 
 ## Limits
 

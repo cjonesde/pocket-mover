@@ -75,7 +75,7 @@ public final class SafetyVault: @unchecked Sendable {
     }
 
     @discardableResult
-    public func releaseUploaded(using uploads: any UploadChecking) throws -> VaultStatus {
+    public func release(using uploads: any UploadChecking, waitsForUpload: Bool = true) throws -> VaultStatus {
         try lock.withLock {
             var status = VaultStatus()
             var remaining: [Entry] = []
@@ -88,7 +88,7 @@ public final class SafetyVault: @unchecked Sendable {
                     remaining.append(entry)
                     continue
                 }
-                if uploads.state(of: destination) == .waiting {
+                if waitsForUpload, uploads.state(of: destination) == .waiting {
                     status.waiting += 1
                     remaining.append(entry)
                 } else {
@@ -98,6 +98,13 @@ public final class SafetyVault: @unchecked Sendable {
             }
             if remaining.count != recorded.count { try write(remaining) }
             return status
+        }
+    }
+
+    public func discardInterrupted() throws {
+        try lock.withLock {
+            guard files.fileExists(atPath: root.path) else { return }
+            try discardUnrecorded()
         }
     }
 

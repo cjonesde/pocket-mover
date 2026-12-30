@@ -39,13 +39,20 @@ public final class MoverModel {
     }
 
     public private(set) var screen: Screen
-    public private(set) var folder: URL?
+    public private(set) var folder: URL? { didSet { usesCloud = CloudName.holds(folder) } }
+    public private(set) var usesCloud: Bool
     public private(set) var cameraName = "camera"
     public private(set) var cameraModel: CameraModel?
     public private(set) var secondsUntilClose: Int?
     public private(set) var timeLeft: String?
     public private(set) var safety: VaultStatus
     public var keepsOriginals: Bool { didSet { keepFlag.isOn = keepsOriginals } }
+    public var keepsSafetyCopies: Bool {
+        didSet {
+            safetyFlag.isOn = keepsSafetyCopies
+            UserDefaults.standard.set(keepsSafetyCopies, forKey: Self.safetyKey)
+        }
+    }
     public var closesWhenDone: Bool { didSet { UserDefaults.standard.set(closesWhenDone, forKey: Self.closeKey) } }
 
     @ObservationIgnored public var onMoveEnded: (() -> Void)?
@@ -55,24 +62,32 @@ public final class MoverModel {
     @ObservationIgnored private let vault: SafetyVault
     @ObservationIgnored private let uploads = FileProviderUploads()
     @ObservationIgnored private let keepFlag = SharedFlag()
+    @ObservationIgnored private let safetyFlag = SharedFlag()
     @ObservationIgnored private let stopFlag = SharedFlag()
     @ObservationIgnored private var startedAt = Date()
     @ObservationIgnored private var isWatching = false
 
     private static let folderKey = "destination"
     private static let keepKey = "keepOriginals"
+    private static let safetyKey = "keepSafetyCopies"
     private static let closeKey = "closeWhenDone"
 
     public init(vault: SafetyVault = .standard) {
         self.vault = vault
+        UserDefaults.standard.register(defaults: [Self.safetyKey: true])
         let saved = UserDefaults.standard.string(forKey: Self.folderKey)
         let keeps = UserDefaults.standard.bool(forKey: Self.keepKey)
-        folder = saved.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        let copies = UserDefaults.standard.bool(forKey: Self.safetyKey)
+        let destination = saved.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        folder = destination
+        usesCloud = CloudName.holds(destination)
         screen = saved == nil ? .needsFolder : .waiting
         safety = VaultStatus()
         keepsOriginals = keeps
         closesWhenDone = UserDefaults.standard.bool(forKey: Self.closeKey)
+        keepsSafetyCopies = copies
         keepFlag.isOn = keeps
+        safetyFlag.isOn = copies
     }
 
     public init(
@@ -88,6 +103,8 @@ public final class MoverModel {
         vault = SafetyVault(root: FileManager.default.temporaryDirectory)
         self.screen = screen
         self.folder = folder
+        usesCloud = CloudName.holds(folder)
+        keepsSafetyCopies = true
         self.timeLeft = timeLeft
         self.safety = safety
         self.keepsOriginals = keepsOriginals
@@ -109,6 +126,7 @@ public final class MoverModel {
     public func watch() async {
         guard !isWatching else { return }
         isWatching = true
+        await discardInterrupted()
         while !Task.isCancelled {
             await refreshSafety()
             if screen == .waiting, let camera = await Self.findCamera() { move(from: camera) }
@@ -159,10 +177,15 @@ public final class MoverModel {
 
     private nonisolated static func findCamera() async -> Camera? { CameraFinder.find() }
 
+    private func discardInterrupted() async {
+        let vault = vault
+        await Task.detached { try? vault.discardInterrupted() }.value
+    }
+
     private func refreshSafety() async {
         guard !isMoving else { return }
-        let (vault, uploads) = (vault, uploads)
-        let status = await Task.detached { try? vault.releaseUploaded(using: uploads) }.value
+        let (vault, uploads, waits) = (vault, uploads, keepsSafetyCopies)
+        let status = await Task.detached { try? vault.release(using: uploads, waitsForUpload: waits) }.value
         if let status, status != safety { safety = status }
     }
 
@@ -174,7 +197,7 @@ public final class MoverModel {
         startedAt = Date()
         timeLeft = nil
         screen = .moving(MoveProgress(stage: .copy, fileCount: 0, fraction: 0))
-        let (vault, keepFlag, stopFlag) = (vault, keepFlag, stopFlag)
+        let (vault, keepFlag, safetyFlag, stopFlag) = (vault, keepFlag, safetyFlag, stopFlag)
         Task.detached(priority: .userInitiated) { [weak self] in
             let activity = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiated, .idleSystemSleepDisabled],
@@ -184,7 +207,11 @@ public final class MoverModel {
             let throttle = Throttle()
             let engine = MoveEngine(camera: camera, destination: folder, vault: vault)
             let outcome = Result {
-                try engine.run(keepOriginals: { keepFlag.isOn }, isStopped: { stopFlag.isOn }) { progress in
+                try engine.run(
+                    keepOriginals: { keepFlag.isOn },
+                    keepSafetyCopies: { safetyFlag.isOn },
+                    isStopped: { stopFlag.isOn }
+                ) { progress in
                     guard throttle.allows(progress) else { return }
                     Task { @MainActor in self?.show(progress) }
                 }
@@ -273,6 +300,12 @@ private final class Throttle: @unchecked Sendable {
 }
 
 public enum CloudName {
+    static func holds(_ folder: URL?) -> Bool {
+        guard let folder else { return false }
+        let isSynced = !Set(folder.pathComponents).isDisjoint(with: ["CloudStorage", "Mobile Documents"])
+        return isSynced || FileProviderUploads().state(of: folder) != .notCloud
+    }
+
     public static func of(_ folder: URL?) -> String {
         guard let folder else { return "The cloud" }
         let parts = folder.pathComponents

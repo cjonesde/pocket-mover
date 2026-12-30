@@ -229,9 +229,9 @@ final class FaultyReader: FileReading, @unchecked Sendable {
         bench.uploads.current = .waiting
         _ = try bench.engine().run()
         #expect(bench.safetyCopies == 1)
-        #expect(try bench.vault.releaseUploaded(using: bench.uploads) == VaultStatus(waiting: 1))
+        #expect(try bench.vault.release(using: bench.uploads) == VaultStatus(waiting: 1))
         bench.uploads.current = .uploaded
-        #expect(try bench.vault.releaseUploaded(using: bench.uploads) == VaultStatus())
+        #expect(try bench.vault.release(using: bench.uploads) == VaultStatus())
         #expect(bench.safetyCopies == 0)
     }
 
@@ -242,7 +242,7 @@ final class FaultyReader: FileReading, @unchecked Sendable {
         _ = try bench.engine().run()
         let sorted = bench.root.appendingPathComponent("sorted.MP4")
         try FileManager.default.moveItem(at: bench.inbox.appendingPathComponent("A.MP4"), to: sorted)
-        #expect(try bench.vault.releaseUploaded(using: bench.uploads) == VaultStatus(waiting: 1))
+        #expect(try bench.vault.release(using: bench.uploads) == VaultStatus(waiting: 1))
     }
 
     @Test func keepsTheCopyWhenTheCloudLosesTheFile() throws {
@@ -252,12 +252,61 @@ final class FaultyReader: FileReading, @unchecked Sendable {
         _ = try bench.engine().run()
         try FileManager.default.removeItem(at: bench.inbox.appendingPathComponent("A.MP4"))
         bench.uploads.current = .uploaded
-        #expect(try bench.vault.releaseUploaded(using: bench.uploads) == VaultStatus(missing: 1))
+        #expect(try bench.vault.release(using: bench.uploads) == VaultStatus(missing: 1))
         try bench.record("B.MP4")
         _ = try bench.engine().run()
         let copies = FileManager.default.enumerator(at: bench.vault.root, includingPropertiesForKeys: nil)!
             .compactMap { $0 as? URL }.filter { $0.lastPathComponent.hasSuffix("A.MP4") }
         #expect(try copies.map { try Data(contentsOf: $0) } == [video])
+    }
+
+    @Test func leavesNoCopyBehindWhenCopiesAreTurnedOff() throws {
+        let bench = try Bench()
+        let video = try bench.record("A.MP4")
+        bench.uploads.current = .waiting
+        let result = try bench.engine().run(keepSafetyCopies: { false })
+        #expect(result.isComplete)
+        #expect(bench.safetyCopies == 0)
+        #expect(!bench.exists(bench.original("A.MP4")))
+        #expect(try Data(contentsOf: bench.inbox.appendingPathComponent("A.MP4")) == video)
+    }
+
+    @Test func removesWaitingCopiesOnceTheyAreTurnedOff() throws {
+        let bench = try Bench()
+        try bench.record("A.MP4")
+        bench.uploads.current = .waiting
+        _ = try bench.engine().run()
+        #expect(try bench.vault.release(using: bench.uploads, waitsForUpload: false) == VaultStatus())
+        #expect(bench.safetyCopies == 0)
+        #expect(bench.exists(bench.inbox.appendingPathComponent("A.MP4")))
+    }
+
+    @Test func keepsTheLastCopyOfALostFileEvenWhenTurnedOff() throws {
+        let bench = try Bench()
+        try bench.record("A.MP4")
+        bench.uploads.current = .waiting
+        _ = try bench.engine().run()
+        try FileManager.default.removeItem(at: bench.inbox.appendingPathComponent("A.MP4"))
+        #expect(try bench.vault.release(using: bench.uploads, waitsForUpload: false) == VaultStatus(missing: 1))
+        #expect(bench.safetyCopies == 1)
+    }
+
+    @Test func discardsOnlyTheCopiesOfAnInterruptedMove() throws {
+        let bench = try Bench()
+        try bench.record("A.MP4")
+        bench.uploads.current = .waiting
+        _ = try bench.engine().run()
+        let interrupted = try bench.vault.openSession()
+        try Data([1]).write(to: interrupted.appendingPathComponent("0-0-B.MP4"))
+        #expect(bench.safetyCopies == 2)
+        try bench.vault.discardInterrupted()
+        #expect(bench.safetyCopies == 1)
+        #expect(!bench.exists(interrupted))
+        #expect(try bench.vault.release(using: bench.uploads) == VaultStatus(waiting: 1))
+    }
+
+    @Test func hasNothingToDiscardBeforeTheFirstMove() throws {
+        try Bench().vault.discardInterrupted()
     }
 }
 

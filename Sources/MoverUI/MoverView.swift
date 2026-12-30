@@ -51,11 +51,15 @@ public struct MoverView: View {
     }
 
     private var footer: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                if showsKeepToggle {
-                    Toggle("Keep originals on the camera", isOn: $model.keepsOriginals)
+        VStack(alignment: .leading, spacing: 8) {
+            if showsKeepToggle {
+                Toggle("Keep originals on the camera", isOn: $model.keepsOriginals)
+                if model.usesCloud {
+                    Toggle("Keep safety copies until uploaded", isOn: $model.keepsSafetyCopies)
+                        .help("This Mac keeps a copy of each file until \(CloudName.of(model.folder)) has uploaded it.")
                 }
+            }
+            HStack(alignment: .bottom) {
                 if showsCloseToggle {
                     Toggle("Close when done", isOn: $model.closesWhenDone)
                 } else if let seconds = model.secondsUntilClose {
@@ -66,11 +70,12 @@ public struct MoverView: View {
                 } else if model.safety.missing > 0 {
                     Button("Show Safety Copies") { model.showSafetyCopies() }
                 }
+                Spacer()
+                action
             }
-            Spacer()
-            action
+            .frame(height: 16, alignment: .bottom)
         }
-        .frame(height: 48, alignment: .bottom)
+        .frame(height: 72, alignment: .bottom)
     }
 
     @ViewBuilder private var action: some View {
