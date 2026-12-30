@@ -71,15 +71,17 @@ cd pocket-mover
 
 This builds the app, puts it in `~/Applications` and adds an icon to your Desktop. Leave out `--folder` to choose the folder in the app. Add `--no-desktop` to skip the icon.
 
-macOS asks once for access to the camera and to your folder. Allow both.
+macOS asks once for access to the camera, to your folder and for notifications. Allow all three.
 
 ## Use
 
 1. Connect the camera and choose file transfer on its screen.
 2. Open Pocket Mover. It starts on its own.
-3. Unplug the camera when the app says so.
+3. Unplug the camera when the app says so. You also get a Mac notification when everything has worked.
 
 Turn on **Keep originals on the camera** to copy without removing anything. You can change this until the comparison is done.
+
+Turn on **Close when done** to close the app five seconds after a successful move. It stays open if a file is still on the camera, if the camera could not be ejected or if a file disappeared before its upload. The app remembers this setting.
 
 ## How it keeps files safe
 
@@ -93,11 +95,12 @@ Turn on **Keep originals on the camera** to copy without removing anything. You 
 
 A cloud app can drop a file before it is uploaded. If your folder belongs to Google Drive, iCloud Drive, OneDrive or a similar service, Pocket Mover keeps a safety copy on the Mac until macOS reports the upload as done. On the same disk, safety copies take almost no extra space.
 
-The app removes finished safety copies while it is open. If a file disappears before its upload is done, the app tells you and keeps the copy.
+The app removes finished safety copies while it is open. If a file disappears before its upload is done, the app tells you and keeps the copy. If the app closes before the upload is done, it does both the next time you open it.
 
 ## Limits
 
 - It has been tested with an Osmo Pocket 4P and an Osmo Nano. It recognises cameras by DJI's USB vendor ID, so other DJI cameras that appear as a disk should work.
+- The window shows a drawing of the connected camera: Osmo Pocket 1 to 4P, Osmo Action 1 to 6, Osmo Nano, Osmo 360 and 360 II. A newer model gets the drawing of the latest one in its series, and any other DJI camera gets a plain one. Only the names of the Pocket 4P and the Nano were checked on real cameras.
 - It moves everything in the camera's `DCIM` folder, including `.LRF` previews and `.WAV` sound files.
 - If the camera itself recorded a damaged file, the app copies it as it is.
 
@@ -109,7 +112,7 @@ POCKET_MOVER_DISK_TESTS=1 swift test
 ./scripts/render-assets.sh
 ```
 
-The second command also tests with a temporary exFAT disk image. The third one renders the icon and every screen.
+The second command also tests with a temporary exFAT disk image. The third one renders the icon, every screen and every camera.
 
 Quit Pocket Mover before you test a camera by hand. While it waits for a camera, it starts moving files as soon as one mounts.
 

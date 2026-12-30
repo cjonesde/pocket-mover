@@ -22,6 +22,11 @@ public struct Problem: Equatable, Sendable {
     }
 }
 
+public struct SuccessNotice: Equatable, Sendable {
+    public let title: String
+    public let body: String
+}
+
 @MainActor
 @Observable
 public final class MoverModel {
@@ -36,11 +41,17 @@ public final class MoverModel {
     public private(set) var screen: Screen
     public private(set) var folder: URL?
     public private(set) var cameraName = "camera"
+    public private(set) var cameraModel: CameraModel?
+    public private(set) var secondsUntilClose: Int?
     public private(set) var timeLeft: String?
     public private(set) var safety: VaultStatus
     public var keepsOriginals: Bool { didSet { keepFlag.isOn = keepsOriginals } }
+    public var closesWhenDone: Bool { didSet { UserDefaults.standard.set(closesWhenDone, forKey: Self.closeKey) } }
 
     @ObservationIgnored public var onMoveEnded: (() -> Void)?
+    @ObservationIgnored public var onClose: (() -> Void)?
+    @ObservationIgnored var closeTick = Duration.seconds(1)
+    @ObservationIgnored private var closing: Task<Void, Never>?
     @ObservationIgnored private let vault: SafetyVault
     @ObservationIgnored private let uploads = FileProviderUploads()
     @ObservationIgnored private let keepFlag = SharedFlag()
@@ -50,6 +61,7 @@ public final class MoverModel {
 
     private static let folderKey = "destination"
     private static let keepKey = "keepOriginals"
+    private static let closeKey = "closeWhenDone"
 
     public init(vault: SafetyVault = .standard) {
         self.vault = vault
@@ -59,15 +71,19 @@ public final class MoverModel {
         screen = saved == nil ? .needsFolder : .waiting
         safety = VaultStatus()
         keepsOriginals = keeps
+        closesWhenDone = UserDefaults.standard.bool(forKey: Self.closeKey)
         keepFlag.isOn = keeps
     }
 
     public init(
         example screen: Screen,
         folder: URL?,
+        camera: CameraModel? = nil,
         timeLeft: String? = nil,
         safety: VaultStatus = VaultStatus(),
-        keepsOriginals: Bool = false
+        keepsOriginals: Bool = false,
+        closesWhenDone: Bool = false,
+        secondsUntilClose: Int? = nil
     ) {
         vault = SafetyVault(root: FileManager.default.temporaryDirectory)
         self.screen = screen
@@ -75,6 +91,10 @@ public final class MoverModel {
         self.timeLeft = timeLeft
         self.safety = safety
         self.keepsOriginals = keepsOriginals
+        self.closesWhenDone = closesWhenDone
+        self.secondsUntilClose = secondsUntilClose
+        cameraModel = camera
+        if let camera { cameraName = camera.name }
         isWatching = true
     }
 
@@ -98,6 +118,7 @@ public final class MoverModel {
 
     public func chooseFolder() {
         guard !isMoving else { return }
+        keepOpen()
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -123,6 +144,17 @@ public final class MoverModel {
         }
     }
 
+    public func keepOpen() {
+        closing?.cancel()
+        closing = nil
+        secondsUntilClose = nil
+    }
+
+    public var successNotice: SuccessNotice? {
+        guard case .finished(let result) = screen, result.leftOnCamera.isEmpty else { return nil }
+        return SuccessNotice(title: result.headline, body: result.unplugAdvice(camera: cameraName))
+    }
+
     public func showSafetyCopies() { NSWorkspace.shared.open(vault.root) }
 
     private nonisolated static func findCamera() async -> Camera? { CameraFinder.find() }
@@ -137,6 +169,7 @@ public final class MoverModel {
     private func move(from camera: Camera) {
         guard let folder else { return }
         cameraName = camera.name
+        cameraModel = camera.model
         stopFlag.isOn = false
         startedAt = Date()
         timeLeft = nil
@@ -169,13 +202,34 @@ public final class MoverModel {
         timeLeft = Self.describe(seconds: elapsed * (1 - progress.fraction) / progress.fraction)
     }
 
-    private func finish(_ outcome: Result<MoveResult, any Error>) {
+    func finish(_ outcome: Result<MoveResult, any Error>) {
         timeLeft = nil
         switch outcome {
         case .success(let result): screen = .finished(result)
         case .failure(let error): screen = .failed(Self.problem(for: error))
         }
+        closeIfWanted()
         onMoveEnded?()
+    }
+
+    private var canClose: Bool {
+        guard case .finished(let result) = screen else { return false }
+        return closesWhenDone && result.isComplete && safety.missing == 0
+    }
+
+    private func closeIfWanted() {
+        guard canClose else { return }
+        secondsUntilClose = 5
+        let tick = closeTick
+        closing = Task { [weak self] in
+            while !Task.isCancelled, let left = self?.secondsUntilClose, left > 0 {
+                try? await Task.sleep(for: tick)
+                if !Task.isCancelled { self?.secondsUntilClose = left - 1 }
+            }
+            guard !Task.isCancelled, let self else { return }
+            keepOpen()
+            if canClose { onClose?() }
+        }
     }
 
     static func describe(seconds: Double) -> String {

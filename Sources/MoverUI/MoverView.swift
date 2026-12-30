@@ -10,7 +10,7 @@ public struct MoverView: View {
 
     public var body: some View {
         HStack(spacing: 0) {
-            PocketIllustration(display: display, isConnected: isConnected)
+            CameraIllustration(model: pictured, display: display, isConnected: isConnected)
                 .frame(width: 210, height: 380, alignment: .bottom)
                 .clipped()
             VStack(alignment: .leading, spacing: 0) {
@@ -51,16 +51,26 @@ public struct MoverView: View {
     }
 
     private var footer: some View {
-        HStack(alignment: .center) {
-            if showsKeepToggle {
-                Toggle("Keep originals on the camera", isOn: $model.keepsOriginals)
-            } else if model.safety.missing > 0 {
-                Button("Show Safety Copies") { model.showSafetyCopies() }
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                if showsKeepToggle {
+                    Toggle("Keep originals on the camera", isOn: $model.keepsOriginals)
+                }
+                if showsCloseToggle {
+                    Toggle("Close when done", isOn: $model.closesWhenDone)
+                } else if let seconds = model.secondsUntilClose {
+                    HStack(spacing: 10) {
+                        Button("Keep Open") { model.keepOpen() }.keyboardShortcut(.cancelAction)
+                        Text("Closes in \(seconds) s").foregroundStyle(.secondary).monospacedDigit()
+                    }
+                } else if model.safety.missing > 0 {
+                    Button("Show Safety Copies") { model.showSafetyCopies() }
+                }
             }
             Spacer()
             action
         }
-        .frame(height: 30)
+        .frame(height: 48, alignment: .bottom)
     }
 
     @ViewBuilder private var action: some View {
@@ -89,6 +99,21 @@ public struct MoverView: View {
         }
     }
 
+    private var showsCloseToggle: Bool {
+        switch model.screen {
+        case .waiting: model.safety.missing == 0
+        case .moving: true
+        default: false
+        }
+    }
+
+    private var pictured: CameraModel? {
+        switch model.screen {
+        case .needsFolder, .waiting: model.cameraModel ?? CameraModel(.pocket, 4, variant: "P")
+        case .moving, .finished, .failed: model.cameraModel
+        }
+    }
+
     private var isConnected: Bool {
         switch model.screen {
         case .needsFolder, .waiting: false
@@ -98,7 +123,7 @@ public struct MoverView: View {
         }
     }
 
-    private var display: PocketIllustration.Display {
+    private var display: CameraIllustration.Display {
         switch model.screen {
         case .needsFolder, .waiting: .off
         case .moving(let progress): .progress(progress.fraction)
@@ -116,13 +141,7 @@ public struct MoverView: View {
                 ? "Reading the \(model.cameraName)"
                 : "\(model.keepsOriginals ? "Copying" : "Moving") \(files(progress.fileCount))"
         case .finished(let result):
-            if !result.leftOnCamera.isEmpty {
-                "\(files(result.leftOnCamera.count)) could not be moved safely"
-            } else if result.moved.isEmpty {
-                "No files on the camera"
-            } else {
-                "\(files(result.moved.count)) \(result.originalsKept ? "copied" : "moved")"
-            }
+            result.headline
         case .failed(let problem): problem.headline
         }
     }
@@ -142,7 +161,7 @@ public struct MoverView: View {
             let left = result.leftOnCamera.count == 1 ? "It is still on the camera." : "They are still on the camera."
             return result.moved.isEmpty ? left : "\(left) \(files(result.moved.count)) moved."
         }
-        let unplug = result.ejected ? "You can unplug the camera." : "Eject the camera in Finder before you unplug it."
+        let unplug = result.unplugAdvice(camera: "camera")
         if model.safety.missing > 0 { return "\(unplug) \(missingText)" }
         guard model.safety.waiting > 0 else { return unplug }
         let cloud = CloudName.of(model.folder)
@@ -154,8 +173,6 @@ public struct MoverView: View {
     }
 
     private var folderName: String { model.folder?.lastPathComponent ?? "" }
-
-    private func files(_ count: Int) -> String { count == 1 ? "1 file" : "\(count) files" }
 
     private func title(of stage: MoveStage) -> String {
         switch stage {

@@ -19,10 +19,12 @@ public struct CameraVolume: Equatable, Sendable {
 
 public struct Camera: Equatable, Sendable {
     public let name: String
+    public let model: CameraModel?
     public let volumes: [CameraVolume]
 
-    public init(name: String, volumes: [CameraVolume]) {
+    public init(name: String, model: CameraModel? = nil, volumes: [CameraVolume]) {
         self.name = name
+        self.model = model
         self.volumes = volumes
     }
 }
@@ -31,16 +33,22 @@ public enum CameraFinder {
     static let djiVendorID = 0x2CA3
 
     public static func find() -> Camera? {
-        var name: String?
+        var product: String?
         var volumes: [CameraVolume] = []
         for entry in MountTable.entries() {
             guard let usb = usbIdentity(ofDevice: entry.device), usb.vendor == djiVendorID else { continue }
             let mountPoint = URL(fileURLWithPath: entry.mountPoint)
-            name = name ?? readableName(product: usb.product, volume: mountPoint.lastPathComponent)
+            product = product ?? usb.product
             volumes.append(CameraVolume(device: entry.device, mountPoint: mountPoint))
         }
         guard !volumes.isEmpty else { return nil }
-        return Camera(name: name ?? "camera", volumes: volumes)
+        let identity = identify(product: product, volumes: volumes.map(\.mountPoint.lastPathComponent))
+        return Camera(name: identity.name ?? "camera", model: identity.model, volumes: volumes)
+    }
+
+    static func identify(product: String?, volumes: [String]) -> (name: String?, model: CameraModel?) {
+        let model = ([product].compactMap { $0 } + volumes).lazy.compactMap(CameraModel.init(reportedName:)).first
+        return (model?.name ?? volumes.first.flatMap { readableName(product: product, volume: $0) }, model)
     }
 
     static func readableName(product: String?, volume: String) -> String? {

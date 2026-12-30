@@ -13,6 +13,7 @@ struct PocketMoverApp: App {
                 .task {
                     delegate.model = model
                     model.onMoveEnded = { delegate.moveEnded() }
+                    model.onClose = { NSApp.terminate(nil) }
                     await model.watch()
                 }
         }
@@ -32,10 +33,12 @@ struct PocketMoverApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var model: MoverModel?
     private var quitsAfterMove = false
+    private let notifier = SuccessNotifier()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        notifier.prepare()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -48,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func moveEnded() {
+        if let notice = model?.successNotice { notifier.send(notice) }
         if quitsAfterMove { return NSApp.reply(toApplicationShouldTerminate: true) }
         NSSound(named: "Glass")?.play()
         NSApp.requestUserAttention(.informationalRequest)

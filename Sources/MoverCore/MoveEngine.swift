@@ -34,6 +34,8 @@ public struct MoveResult: Equatable, Sendable {
         self.originalsKept = originalsKept
         self.ejected = ejected
     }
+
+    public var isComplete: Bool { leftOnCamera.isEmpty && ejected }
 }
 
 public enum MoveFailure: Error, Equatable {

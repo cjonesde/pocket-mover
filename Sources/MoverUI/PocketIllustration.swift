@@ -1,143 +1,133 @@
+import MoverCore
 import SwiftUI
 
-public struct PocketIllustration: View {
-    public enum Display: Equatable {
-        case off
-        case progress(Double)
-        case done
-        case problem
-    }
+struct PocketIllustration: View {
+    static let bottom: CGFloat = 290
 
-    let display: Display
-    let isConnected: Bool
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    let model: CameraModel
+    let display: CameraIllustration.Display
 
-    public init(display: Display, isConnected: Bool) {
-        self.display = display
-        self.isConnected = isConnected
-    }
+    private var hasTwoLenses: Bool { model.variant != nil }
 
-    private var shell: Color { scheme == .dark ? Color(white: 0.34) : Color(white: 0.17) }
-    private var joint: Color { scheme == .dark ? Color(white: 0.44) : Color(white: 0.29) }
-    private var glass: Color { scheme == .dark ? Color(white: 0.10) : Color(white: 0.07) }
-
-    public var body: some View {
-        ZStack(alignment: .top) {
-            cable
-            head.offset(x: -7, y: 0)
-            arm
-            handle.offset(y: 78)
+    var body: some View {
+        switch model.generation {
+        case 1, 2: slim
+        case 3: portrait
+        default: landscape
         }
-        .frame(width: 150, height: 330, alignment: .top)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
+    }
+
+    private var landscape: some View {
+        ZStack {
+            if hasTwoLenses { dualHead } else { singleHead }
+            Slab(width: 56, height: hasTwoLenses ? 30 : 44, corner: 9).centred(y: hasTwoLenses ? 124 : 117)
+            Slab(width: 66, height: 158, corner: 13).centred(y: 211)
+            Slab(width: 106, height: 64, corner: 9, tone: .joint).centred(y: 149)
+            Slab(width: 103, height: 61, corner: 8, tone: .glass).centred(y: 149)
+            LiveScreen(width: 92, height: 52, corner: 4, display: display).centred(y: 149)
+            RoundButton(diameter: 17).centred(x: 60, y: 199)
+            RoundButton(diameter: 17).centred(x: 90, y: 199)
+            controls(record: hasTwoLenses ? .recordRed : .recordOrange)
+        }
+    }
+
+    private var portrait: some View {
+        ZStack {
+            singleHead
+            Slab(width: 60, height: 30, corner: 11).centred(y: 112)
+            Slab(width: 70, height: 188, corner: 13).centred(y: 196)
+            LiveScreen(width: 60, height: 103, corner: 7, display: display).centred(y: 160)
+            controls(record: .recordOrange)
+        }
+    }
+
+    private var slim: some View {
+        ZStack {
+            SideArmHead(hasSecondLens: false, accent: model.generation == 2 ? .recordRed : nil).offset(y: 34)
+            Slab(width: 62, height: 178, corner: 14).centred(y: 201)
+            Slab(width: 54, height: 66, corner: 9, tone: .glass).centred(y: 153)
+            LiveScreen(width: 46, height: 46, corner: 3, display: display).centred(y: 158)
+            Slab(width: 62, height: 20, corner: 3, tone: .joint).centred(y: 200)
+            if model.generation == 2 {
+                Slab(width: 15, height: 15, corner: 7.5).centred(x: 60, y: 200)
+                Slab(width: 10, height: 10, corner: 5).centred(x: 90, y: 200)
+            } else {
+                Slab(width: 1, height: 20, corner: 0).centred(x: 87, y: 200)
+            }
+            RoundButton(diameter: 17, dot: .recordRed).centred(x: 62, y: 226)
+            RoundButton(diameter: 17).centred(x: 88, y: 226)
+        }
+    }
+
+    private func controls(record: Color) -> some View {
+        ZStack {
+            Slab(width: 17, height: 4, corner: 2, tone: .joint).centred(y: 220)
+            RoundButton(diameter: 23).centred(x: 59, y: 239)
+            RoundButton(diameter: 17, ring: record).centred(x: 90, y: 240)
+        }
+    }
+
+    private var dualHead: some View {
+        ZStack {
+            Slab(width: 92, height: 40, corner: 6, tone: .joint).centred(y: 43)
+            Slab(width: 26, height: 30, corner: 2, tone: .glass).centred(y: 92)
+            Slab(width: 58, height: 86, corner: 17).centred(y: 43)
+            Lens(diameter: 28).centred(y: 24)
+            Lens(diameter: 34).centred(y: 61)
+            Slab(width: 40, height: 17, corner: 4, tone: .joint).centred(y: 104)
+        }
+    }
+
+    private var singleHead: some View {
+        ZStack {
+            Slab(width: 76, height: 40, corner: 6, tone: .joint).centred(y: 28)
+            Slab(width: 28, height: 34, corner: 2, tone: .glass).centred(y: 66)
+            Slab(width: 52, height: 54, corner: 12).centred(y: 28)
+            Slab(width: 43, height: 34, corner: 10, tone: .joint).centred(y: 27)
+            Slab(width: 40, height: 31, corner: 9, tone: .glass).centred(y: 27)
+            Lens(diameter: 21).centred(y: 27)
+            Slab(width: 46, height: 20, corner: 4, tone: .joint).centred(y: 87)
+        }
+    }
+}
+
+struct SideArmHead: View {
+    let hasSecondLens: Bool
+    var accent: Color?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            head.offset(x: -7)
+            arm
+        }
+        .frame(width: CameraIllustration.size.width, height: CameraIllustration.size.height, alignment: .top)
     }
 
     private var head: some View {
-        RoundedRectangle(cornerRadius: 17, style: .continuous)
-            .fill(shell)
-            .frame(width: 70, height: 50)
+        Slab(width: 70, height: 50, corner: 17)
             .overlay(alignment: .leading) {
-                Circle().fill(glass).frame(width: 36, height: 36)
-                    .overlay(Circle().strokeBorder(joint, lineWidth: 3))
+                eye(36, ring: 3)
+                    .overlay {
+                        if let accent { Circle().inset(by: 5).stroke(accent, lineWidth: 1.5) }
+                    }
                     .padding(.leading, 7)
             }
             .overlay(alignment: .trailing) {
-                Circle().fill(glass).frame(width: 15, height: 15)
-                    .overlay(Circle().strokeBorder(joint, lineWidth: 2))
-                    .padding(.trailing, 6)
+                if hasSecondLens { eye(15, ring: 2).padding(.trailing, 6) }
             }
+    }
+
+    private func eye(_ diameter: CGFloat, ring: CGFloat) -> some View {
+        Circle().fill(.glass).frame(width: diameter, height: diameter)
+            .overlay(Circle().strokeBorder(.joint, lineWidth: ring))
     }
 
     private var arm: some View {
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(joint).frame(width: 11, height: 52).offset(x: 27, y: 16)
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(joint).frame(width: 39, height: 11).offset(x: -1, y: 57)
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(joint).frame(width: 26, height: 14).offset(x: -13, y: 66)
+            Slab(width: 11, height: 52, corner: 5, tone: .joint).offset(x: 27, y: 16)
+            Slab(width: 39, height: 11, corner: 5, tone: .joint).offset(x: -1, y: 57)
+            Slab(width: 26, height: 14, corner: 3, tone: .joint).offset(x: -13, y: 66)
         }
         .frame(width: 0, height: 0, alignment: .topLeading)
-    }
-
-    private var handle: some View {
-        RoundedRectangle(cornerRadius: 19, style: .continuous)
-            .fill(shell)
-            .frame(width: 80, height: 212)
-            .overlay(alignment: .top) { screen.padding(.top, 10) }
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 11) {
-                    Circle().fill(joint).frame(width: 22, height: 22)
-                    Capsule().fill(joint).frame(width: 22, height: 8)
-                }
-                .padding(.bottom, 26)
-            }
-    }
-
-    private var screen: some View {
-        RoundedRectangle(cornerRadius: 11, style: .continuous)
-            .fill(glass)
-            .frame(width: 60, height: 106)
-            .overlay(alignment: .bottom) {
-                Rectangle()
-                    .fill(fill)
-                    .frame(height: 106 * level)
-                    .animation(reducesMotion ? nil : .smooth(duration: 0.35), value: level)
-            }
-            .overlay { readout }
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-    }
-
-    @ViewBuilder private var readout: some View {
-        switch display {
-        case .off:
-            EmptyView()
-        case .progress(let fraction):
-            Text("\(Int(fraction * 100))%")
-                .font(.system(size: 19, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-        case .done:
-            Image(systemName: "checkmark").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
-        case .problem:
-            Image(systemName: "exclamationmark").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
-        }
-    }
-
-    private var level: Double {
-        switch display {
-        case .off: 0
-        case .progress(let fraction): min(max(fraction, 0), 1)
-        case .done, .problem: 1
-        }
-    }
-
-    private var fill: Color {
-        switch display {
-        case .off, .progress: .accentColor
-        case .done: Color(red: 0.13, green: 0.55, blue: 0.33)
-        case .problem: Color(red: 0.80, green: 0.38, blue: 0.05)
-        }
-    }
-
-    private var cable: some View {
-        VStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 2).fill(joint).frame(width: 14, height: 9)
-            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(shell).frame(width: 22, height: 20)
-            Rectangle().fill(shell).frame(width: 7, height: 60)
-        }
-        .offset(y: isConnected ? 283 : 306)
-        .animation(reducesMotion ? nil : .snappy(duration: 0.45), value: isConnected)
-    }
-
-    private var accessibilityText: String {
-        switch display {
-        case .off: isConnected ? "Camera connected" : "Camera not connected"
-        case .progress(let fraction): "\(Int(fraction * 100)) percent done"
-        case .done: "Done"
-        case .problem: "Needs attention"
-        }
     }
 }

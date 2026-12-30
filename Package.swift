@@ -10,5 +10,6 @@ let package = Package(
         .executableTarget(name: "PocketMover", dependencies: ["MoverCore", "MoverUI"]),
         .executableTarget(name: "RenderAssets", dependencies: ["MoverCore", "MoverUI"]),
         .testTarget(name: "MoverCoreTests", dependencies: ["MoverCore"]),
+        .testTarget(name: "MoverUITests", dependencies: ["MoverCore", "MoverUI"]),
     ]
 )
